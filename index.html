@@ -13,7 +13,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=7">
+    <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
     <div id="pinGate" style="position:fixed; inset:0; background:var(--bg-main); z-index:9999; display:flex; align-items:center; justify-content:center;">
@@ -478,7 +478,6 @@
                             <option value="SEALED">Sellado</option>
                             <option value="RAW">Suelta (sin gradear)</option>
                             <option value="GRADED">Gradeada</option>
-                            <option value="PULLED">Bulk (pulled, sin valor individual)</option>
                         </select>
                     </div>
                     <div class="form-group">
@@ -492,6 +491,10 @@
                             <option value="Chinese">Chinese</option>
                         </select>
                     </div>
+                </div>
+                <div class="form-group" style="display:flex; align-items:center; gap:8px;">
+                    <input type="checkbox" id="compraPullInput" style="width:auto;">
+                    <label for="compraPullInput" style="margin:0;">Es un pull (viene de abrir algo, no cuenta para rentabilidad/ROI)</label>
                 </div>
                 <div class="form-row" id="compraGradingRow" style="display:none;">
                     <div class="form-group">
@@ -577,8 +580,11 @@
                         <option value="SEALED">Sellado</option>
                         <option value="RAW">Suelta (sin gradear)</option>
                         <option value="GRADED">Gradeada</option>
-                        <option value="PULLED">Bulk (pulled, sin valor individual)</option>
                     </select>
+                </div>
+                <div class="form-group" style="display:flex; align-items:center; gap:8px;">
+                    <input type="checkbox" id="ventaPullInput" style="width:auto;">
+                    <label for="ventaPullInput" style="margin:0;">Es la venta de un pull (no cuenta para rentabilidad/ROI)</label>
                 </div>
                 <div class="form-row">
                     <div class="form-group">
@@ -835,6 +841,6 @@
     <datalist id="productosList"></datalist>
 
     <script src="config.js?v=23"></script>
-    <script src="app.js?v=26"></script>
+    <script src="app.js?v=27"></script>
 </body>
 </html>

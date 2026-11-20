@@ -19,7 +19,6 @@
     --cat-sealed: #00d2b6;
     --cat-psa: #3b82f6;
     --cat-raw: #8b5cf6;
-    --cat-pulled: #faad14;
     
     /* Layout */
     --sidebar-width: 250px;
@@ -473,7 +472,6 @@ body {
 .dot.sealed { background-color: var(--cat-sealed); }
 .dot.psa { background-color: var(--cat-psa); }
 .dot.raw { background-color: var(--cat-raw); }
-.dot.pulled { background-color: var(--cat-pulled); }
 
 .bd-value {
     font-weight: 500;

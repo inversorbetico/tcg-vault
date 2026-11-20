@@ -5,7 +5,7 @@ const sb = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_KEY
     global: { headers: { 'x-app-pin': window.APP_PIN } },
 });
 
-const TIPO_LABELS = { SEALED: 'Sellado', RAW: 'Suelta', GRADED: 'Gradeada', PULLED: 'Bulk' };
+const TIPO_LABELS = { SEALED: 'Sellado', RAW: 'Suelta', GRADED: 'Gradeada' };
 
 let STATE = {
     socios: [],
@@ -349,6 +349,7 @@ function openEditCompra(id, clone = false) {
     document.getElementById('compraFechaInput').value = clone ? todayStr() : (c.fecha || todayStr());
     document.getElementById('compraPagadoInput').value = clone ? 0 : (c.importe_pagado || 0);
     document.getElementById('compraComentariosInput').value = c.comentarios || '';
+    document.getElementById('compraPullInput').checked = c.de_rip || false;
 
     document.getElementById('compraSociosRows').innerHTML = '';
     const socios = c.compra_socios && c.compra_socios.length ? c.compra_socios : [{ socio_id: MI_SOCIO_ID || STATE.socios[0]?.id, porcentaje: 100 }];
@@ -405,6 +406,7 @@ document.getElementById('compraForm').addEventListener('submit', async (e) => {
         pagado_por: rows.length > 1
             ? (parseInt(document.getElementById('compraPagadoPorInput').value, 10) || null)
             : null,
+        de_rip: document.getElementById('compraPullInput').checked,
     };
 
     const editId = document.getElementById('compraIdInput').value;
@@ -822,6 +824,7 @@ function openEditVenta(id, clone = false) {
     document.getElementById('ventaCanalInput').value = v.canal;
     document.getElementById('ventaCobradoInput').value = clone ? 'true' : (v.cobrado ? 'true' : 'false');
     document.getElementById('ventaComentariosInput').value = v.comentarios || '';
+    document.getElementById('ventaPullInput').checked = v.de_rip || false;
 
     document.getElementById('ventaSociosRows').innerHTML = '';
     const socios = v.venta_socios && v.venta_socios.length ? v.venta_socios : [{ socio_id: MI_SOCIO_ID || STATE.socios[0]?.id, porcentaje: 100 }];
@@ -865,6 +868,7 @@ document.getElementById('ventaForm').addEventListener('submit', async (e) => {
         vendido_por: rows.length > 1
             ? (parseInt(document.getElementById('ventaVendidoPorInput').value, 10) || null)
             : null,
+        de_rip: document.getElementById('ventaPullInput').checked,
     };
     const editId = document.getElementById('ventaIdInput').value;
     let ventaId;
@@ -1354,9 +1358,9 @@ function renderResumen() {
     const pendientePago = reservasFiltradas.reduce((s, c) => s + (c.pendiente_pagar || 0), 0);
     const valorReservado = reservasFiltradas.reduce((s, c) => s + (c.precio_total || 0), 0);
 
-    // El bulk/pulled (tipo PULLED) cuenta para el beneficio en €, pero no para la
-    // rentabilidad ni el ROI (distorsionarían el % al salir de un coste ~0).
-    const ventasParaRatio = ventasFiltradas.filter(v => v.tipo !== 'PULLED');
+    // Las ventas de pulls (de_rip) cuentan para el beneficio en €, pero no para la
+    // rentabilidad ni el ROI (se asume que vienen de un rip y distorsionarían el %).
+    const ventasParaRatio = ventasFiltradas.filter(v => !v.de_rip);
     const totalVendidoRatio = ventasParaRatio.reduce((s, v) => s + (v.precio_total_venta || 0), 0);
     const totalCosteVendidoRatio = ventasParaRatio.reduce((s, v) => s + (v.precio_compra_base || 0) * (v.cantidad || 0), 0);
     const beneficioRatio = totalVendidoRatio - totalCosteVendidoRatio;
@@ -1369,8 +1373,8 @@ function renderResumen() {
         return incluyeAlgunSocio(origen?.compra_socios);
     });
     const ripValorPerdido = ripsFiltrados.reduce((s, r) => s + (r.valor_perdido || 0), 0);
-    // Pulls (valor vendido): lo recuperado vendiendo bulk/pulled.
-    const pullsValorVendido = ventasFiltradas.filter(v => v.tipo === 'PULLED')
+    // Pulls (valor vendido): lo recuperado vendiendo pulls.
+    const pullsValorVendido = ventasFiltradas.filter(v => v.de_rip)
         .reduce((s, v) => s + (v.precio_total_venta || 0), 0);
 
     document.getElementById('statValorInventario').textContent = formatCurrency(valorInventario);
@@ -1452,14 +1456,14 @@ function renderResumen() {
     }
 
     // Grafico por tipo (Sellado / Suelta / Gradeada)
-    const valorPorTipo = { SEALED: 0, RAW: 0, GRADED: 0, PULLED: 0 };
+    const valorPorTipo = { SEALED: 0, RAW: 0, GRADED: 0 };
     inventarioFiltrado.forEach(i => {
         valorPorTipo[i.tipo] = (valorPorTipo[i.tipo] || 0) + (i.valor_disponible || 0);
     });
     const totalTipo = Object.values(valorPorTipo).reduce((s, v) => s + v, 0);
     const tipoKeys = Object.keys(valorPorTipo).filter(k => valorPorTipo[k] > 0);
 
-    const TIPO_DOT_CLASS = { SEALED: 'sealed', RAW: 'raw', GRADED: 'psa', PULLED: 'pulled' };
+    const TIPO_DOT_CLASS = { SEALED: 'sealed', RAW: 'raw', GRADED: 'psa' };
     const ctxT = document.getElementById('tipoChart');
     if (tipoChart) tipoChart.destroy();
     if (ctxT && window.Chart) {
@@ -1478,7 +1482,7 @@ function renderResumen() {
         if (!totalTipo) {
             tipoBreakdown.innerHTML = '<p style="color:var(--text-secondary); margin:0;">Sin inventario disponible.</p>';
         } else {
-            tipoBreakdown.innerHTML = ['SEALED', 'RAW', 'GRADED', 'PULLED'].map(k => {
+            tipoBreakdown.innerHTML = ['SEALED', 'RAW', 'GRADED'].map(k => {
                 const valor = valorPorTipo[k] || 0;
                 const pct = totalTipo > 0 ? (valor / totalTipo) * 100 : 0;
                 return `
@@ -1906,7 +1910,7 @@ document.getElementById('ripForm').addEventListener('submit', async (e) => {
             producto_id,
             cantidad: pull.cantidad,
             precio_unitario: 0,
-            tipo: 'PULLED',
+            tipo: 'RAW',
             estado: 'recibido',
             de_rip: true,
             fecha: vals.fecha,
