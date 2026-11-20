@@ -759,6 +759,39 @@
         </div>
     </div>
 
+    <!-- Modal: Editar rip -->
+    <div id="ripEditModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Editar rip</h3>
+                <button class="close-modal" data-close="ripEditModal">&times;</button>
+            </div>
+            <form id="ripEditForm">
+                <input type="hidden" id="ripEditIdInput">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Unidades abiertas</label>
+                        <input type="number" id="ripEditCantidadInput" min="1" step="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Fecha</label>
+                        <input type="date" id="ripEditFechaInput" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Comentarios</label>
+                    <input type="text" id="ripEditComentariosInput">
+                </div>
+                <div class="form-group">
+                    <label>Cartas vinculadas</label>
+                    <small style="color:var(--text-secondary);">Quitar el vínculo borra también la compra que se creó automáticamente al abrir este rip, para que puedas añadirla tú a mano (p. ej. como Bulk/Pulled).</small>
+                    <div id="ripEditPullsList" style="margin-top:8px; display:flex; flex-direction:column; gap:8px;"></div>
+                </div>
+                <button type="submit" class="submit-btn">Guardar</button>
+            </form>
+        </div>
+    </div>
+
     <!-- Modal: Pago -->
     <div id="pagoModal" class="modal-overlay">
         <div class="modal-content">
@@ -802,6 +835,6 @@
     <datalist id="productosList"></datalist>
 
     <script src="config.js?v=23"></script>
-    <script src="app.js?v=25"></script>
+    <script src="app.js?v=26"></script>
 </body>
 </html>

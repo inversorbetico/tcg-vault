@@ -1967,9 +1967,15 @@ function renderRips() {
             <td class="text-right">${r.cantidad_abierta || 1}</td>
             <td>${pulls || '-'}</td>
             <td class="text-right">${perdido > 0 ? `<span class="negative">${formatCurrency(perdido)}</span>` : '-'}</td>
-            <td><button class="icon-btn delete-rip" data-id="${r.id}" title="Eliminar"><span class="material-symbols-outlined" style="font-size:16px;">delete</span></button></td>
+            <td>
+                <button class="icon-btn edit-rip" data-id="${r.id}" title="Editar"><span class="material-symbols-outlined" style="font-size:16px;">edit</span></button>
+                <button class="icon-btn delete-rip" data-id="${r.id}" title="Eliminar"><span class="material-symbols-outlined" style="font-size:16px;">delete</span></button>
+            </td>
         `;
         tbody.appendChild(tr);
+    });
+    tbody.querySelectorAll('.edit-rip').forEach(btn => {
+        btn.addEventListener('click', () => openEditRip(btn.dataset.id));
     });
     tbody.querySelectorAll('.delete-rip').forEach(btn => {
         btn.addEventListener('click', async () => {
@@ -1981,6 +1987,83 @@ function renderRips() {
         });
     });
 }
+
+function renderRipEditPulls(rip) {
+    const container = document.getElementById('ripEditPullsList');
+    const pulls = rip.rip_pulls || [];
+    if (!pulls.length) {
+        container.innerHTML = '<p style="color:var(--text-secondary); margin:0;">Sin cartas vinculadas.</p>';
+        return;
+    }
+    container.innerHTML = pulls.map(p => `
+        <div class="form-row socio-row" style="margin:0;">
+            <div class="form-group" style="flex:1;">${productoNombre(p.producto_id)} (${p.cantidad}x)</div>
+            <button type="button" class="icon-btn remove-rip-pull" data-pull-id="${p.id}" data-compra-id="${p.compra_resultante_id || ''}" title="Quitar vínculo">
+                <span class="material-symbols-outlined">remove_circle</span>
+            </button>
+        </div>
+    `).join('');
+    container.querySelectorAll('.remove-rip-pull').forEach(btn => {
+        btn.addEventListener('click', () => quitarPullDeRip(
+            parseInt(document.getElementById('ripEditIdInput').value, 10),
+            parseInt(btn.dataset.pullId, 10),
+            btn.dataset.compraId ? parseInt(btn.dataset.compraId, 10) : null,
+        ));
+    });
+}
+
+async function quitarPullDeRip(ripId, pullId, compraId) {
+    if (!confirm('¿Quitar esta carta del rip? Se borrará también la compra que se creó automáticamente (podrás añadirla tú a mano).')) return;
+    if (compraId) {
+        await sb.from('compra_socios').delete().eq('compra_id', compraId);
+        await sb.from('compras').delete().eq('id', compraId);
+    }
+    await sb.from('rip_pulls').delete().eq('id', pullId);
+    await loadAll();
+    let rip = STATE.rips.find(x => x.id === ripId);
+    if (rip && (!rip.rip_pulls || rip.rip_pulls.length === 0)) {
+        const origen = STATE.compras.find(c => c.id === rip.compra_origen_id);
+        const valorPerdido = (origen?.precio_unitario || 0) * (rip.cantidad_abierta || 1);
+        await sb.from('rips').update({ valor_perdido: valorPerdido }).eq('id', ripId);
+        await loadAll();
+        rip = STATE.rips.find(x => x.id === ripId);
+    }
+    renderAll();
+    if (rip) renderRipEditPulls(rip);
+}
+
+function openEditRip(id) {
+    const r = STATE.rips.find(x => x.id === parseInt(id, 10));
+    if (!r) return;
+    document.getElementById('ripEditIdInput').value = r.id;
+    document.getElementById('ripEditCantidadInput').value = r.cantidad_abierta || 1;
+    document.getElementById('ripEditFechaInput').value = r.fecha || todayStr();
+    document.getElementById('ripEditComentariosInput').value = r.comentarios || '';
+    renderRipEditPulls(r);
+    openModal('ripEditModal');
+}
+
+document.getElementById('ripEditForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const ripId = parseInt(document.getElementById('ripEditIdInput').value, 10);
+    const r = STATE.rips.find(x => x.id === ripId);
+    if (!r) return;
+    const nuevaCantidad = parseFloat(document.getElementById('ripEditCantidadInput').value) || 1;
+    const vals = {
+        cantidad_abierta: nuevaCantidad,
+        fecha: document.getElementById('ripEditFechaInput').value,
+        comentarios: document.getElementById('ripEditComentariosInput').value || null,
+    };
+    if (!r.rip_pulls || r.rip_pulls.length === 0) {
+        const origen = STATE.compras.find(c => c.id === r.compra_origen_id);
+        vals.valor_perdido = (origen?.precio_unitario || 0) * nuevaCantidad;
+    }
+    const { error } = await sb.from('rips').update(vals).eq('id', ripId);
+    if (error) { alert('Error: ' + error.message); return; }
+    closeModal('ripEditModal');
+    await loadAll();
+    renderAll();
+});
 
 // ---------- Render global ----------
 function renderAll() {
