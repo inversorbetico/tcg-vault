@@ -23,6 +23,17 @@ const formatCurrency = (val) =>
     new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(val || 0);
 const todayStr = () => new Date().toISOString().split('T')[0];
 
+function setValClass(id, text, cls) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = text;
+    el.classList.remove('positive', 'negative');
+    if (cls) el.classList.add(cls);
+}
+function setPlVal(id, amount) {
+    setValClass(id, formatCurrency(amount), amount > 0 ? 'positive' : amount < 0 ? 'negative' : '');
+}
+
 let MI_SOCIO_ID = null; // identidad de quien ha entrado
 const SOCIO_APODOS = { 'Guillermo Garzón': 'Guillermo Bético' };
 
@@ -1352,15 +1363,26 @@ function renderResumen() {
     const rentabilidad = totalVendidoRatio > 0 ? (beneficioRatio / totalVendidoRatio) * 100 : 0;
     const roi = totalInvertido > 0 ? (beneficioRatio / totalInvertido) * 100 : 0;
 
+    // RIP (valor perdido): coste de lo abierto que no se asignó a ningún producto.
+    const ripsFiltrados = STATE.rips.filter(r => {
+        const origen = STATE.compras.find(c => c.id === r.compra_origen_id);
+        return incluyeAlgunSocio(origen?.compra_socios);
+    });
+    const ripValorPerdido = ripsFiltrados.reduce((s, r) => s + (r.valor_perdido || 0), 0);
+    // Pulls (valor vendido): lo recuperado vendiendo bulk/pulled.
+    const pullsValorVendido = ventasFiltradas.filter(v => v.tipo === 'PULLED')
+        .reduce((s, v) => s + (v.precio_total_venta || 0), 0);
+
     document.getElementById('statValorInventario').textContent = formatCurrency(valorInventario);
     document.getElementById('statTotalComprado').textContent = formatCurrency(totalInvertido);
     document.getElementById('statTotalVendido').textContent = formatCurrency(totalVendido);
-    document.getElementById('statBeneficio').textContent = formatCurrency(beneficio);
-    document.getElementById('statValorStock').textContent = formatCurrency(valorInventario);
+    setPlVal('statBeneficio', beneficio);
     document.getElementById('statValorReservado').textContent = formatCurrency(valorReservado);
     document.getElementById('statPendientePago').textContent = formatCurrency(pendientePago);
-    document.getElementById('statRentabilidad').textContent = rentabilidad.toFixed(1) + '%';
-    document.getElementById('statROI').textContent = roi.toFixed(1) + '%';
+    setValClass('statRipValorPerdido', formatCurrency(ripValorPerdido), ripValorPerdido > 0 ? 'negative' : '');
+    setValClass('statPullsValorVendido', formatCurrency(pullsValorVendido), pullsValorVendido > 0 ? 'positive' : '');
+    setValClass('statRentabilidad', rentabilidad.toFixed(1) + '%', rentabilidad >= 0 ? 'positive' : 'negative');
+    setValClass('statROI', roi.toFixed(1) + '%', roi >= 0 ? 'positive' : 'negative');
 
     // Grafico por categoria
     const byCat = {};
@@ -1437,6 +1459,7 @@ function renderResumen() {
     const totalTipo = Object.values(valorPorTipo).reduce((s, v) => s + v, 0);
     const tipoKeys = Object.keys(valorPorTipo).filter(k => valorPorTipo[k] > 0);
 
+    const TIPO_DOT_CLASS = { SEALED: 'sealed', RAW: 'raw', GRADED: 'psa', PULLED: 'pulled' };
     const ctxT = document.getElementById('tipoChart');
     if (tipoChart) tipoChart.destroy();
     if (ctxT && window.Chart) {
@@ -1446,7 +1469,7 @@ function renderResumen() {
                 labels: tipoKeys.map(k => TIPO_LABELS[k]),
                 datasets: [{ data: tipoKeys.map(k => valorPorTipo[k]) }],
             },
-            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
         });
     }
 
@@ -1460,8 +1483,35 @@ function renderResumen() {
                 const pct = totalTipo > 0 ? (valor / totalTipo) * 100 : 0;
                 return `
                     <div class="breakdown-item">
-                        <span class="bd-label">${TIPO_LABELS[k]}</span>
+                        <span class="bd-label"><span class="dot ${TIPO_DOT_CLASS[k]}"></span>${TIPO_LABELS[k]}</span>
                         <span class="bd-value">${pct.toFixed(1)}% · ${formatCurrency(valor)}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+    }
+
+    // Top ventas
+    const topVentasList = document.getElementById('topVentasList');
+    if (topVentasList) {
+        const topVentas = [...ventasFiltradas]
+            .sort((a, b) => (b.precio_total_venta || 0) - (a.precio_total_venta || 0))
+            .slice(0, 8);
+        if (!topVentas.length) {
+            topVentasList.innerHTML = '<p style="color:var(--text-secondary); margin:0;">Todavía no hay ventas.</p>';
+        } else {
+            topVentasList.innerHTML = topVentas.map(v => {
+                const pl = (v.precio_total_venta || 0) - (v.precio_compra_base || 0) * (v.cantidad || 0);
+                return `
+                    <div class="item-row">
+                        <div class="item-info">
+                            <span class="item-name">${productoNombre(v.producto_id)}</span>
+                            <span class="item-cat">${productoCategoria(v.producto_id) || '-'} · ${v.cantidad}x</span>
+                        </div>
+                        <div class="item-stats">
+                            <span class="item-val">${formatCurrency(v.precio_total_venta)}</span>
+                            <span class="item-pl ${pl >= 0 ? 'positive' : 'negative'}">${pl >= 0 ? '+' : ''}${formatCurrency(pl)}</span>
+                        </div>
                     </div>
                 `;
             }).join('');
@@ -1816,12 +1866,16 @@ document.getElementById('ripForm').addEventListener('submit', async (e) => {
         if (!confirm(msg)) return;
     }
     const costeUnitarioPull = totalUnidadesPulls > 0 ? costeTotalRip / totalUnidadesPulls : 0;
+    // Si no se registra ninguna carta con valor, el coste de lo abierto no se
+    // asigna a ningún producto: ese importe queda como "valor perdido" del rip.
+    const valorPerdido = totalUnidadesPulls > 0 ? 0 : costeTotalRip;
 
     const vals = {
         compra_origen_id: origenId,
         cantidad_abierta: cantidadAbierta,
         fecha: document.getElementById('ripFechaInput').value,
         comentarios: document.getElementById('ripComentariosInput').value || null,
+        valor_perdido: valorPerdido,
     };
     const { data: rip, error } = await sb.from('rips').insert(vals).select().single();
     if (error) { alert('Error guardando rip: ' + error.message); return; }
@@ -1898,11 +1952,13 @@ function renderRips() {
             return origen ? productoNombre(origen.producto_id) : '';
         },
         cantidad_abierta: r => r.cantidad_abierta || 1,
+        valor_perdido: r => r.valor_perdido || 0,
     });
     rows.forEach(r => {
         const origen = STATE.compras.find(c => c.id === r.compra_origen_id);
         const pulls = (r.rip_pulls || [])
             .map(p => `${productoNombre(p.producto_id)} (${p.cantidad}x)`).join(', ');
+        const perdido = r.valor_perdido || 0;
         const tr = document.createElement('tr');
         tr.innerHTML = `
             <td>${r.referencia}</td>
@@ -1910,6 +1966,7 @@ function renderRips() {
             <td>${origen ? productoNombre(origen.producto_id) : '-'}</td>
             <td class="text-right">${r.cantidad_abierta || 1}</td>
             <td>${pulls || '-'}</td>
+            <td class="text-right">${perdido > 0 ? `<span class="negative">${formatCurrency(perdido)}</span>` : '-'}</td>
             <td><button class="icon-btn delete-rip" data-id="${r.id}" title="Eliminar"><span class="material-symbols-outlined" style="font-size:16px;">delete</span></button></td>
         `;
         tbody.appendChild(tr);

@@ -13,7 +13,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=6">
+    <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
     <div id="pinGate" style="position:fixed; inset:0; background:var(--bg-main); z-index:9999; display:flex; align-items:center; justify-content:center;">
@@ -120,46 +120,54 @@
 
             <!-- Resumen -->
             <div id="resumenView" class="view-section dashboard-grid">
-                <div class="card value-card glass-panel span-2">
-                    <div class="card-header"><h3>Inventario actual (a coste)</h3></div>
+                <div class="card value-card glass-panel">
+                    <div class="card-header"><h3>Valor en stock</h3></div>
                     <div class="value-amount"><h1 id="statValorInventario">€0.00</h1></div>
+                    <div class="invested-info">
+                        <div>Comprado: <span class="value" id="statTotalComprado">€0.00</span> · Vendido: <span class="value" id="statTotalVendido">€0.00</span></div>
+                        <div style="margin-top:6px;">Reservado: <span class="value" id="statValorReservado">€0.00</span> · Pendiente de pago: <span class="value" id="statPendientePago">€0.00</span></div>
+                    </div>
+                </div>
+                <div class="card glass-panel">
+                    <div class="card-header"><h3>Rendimiento</h3></div>
                     <div class="stats-grid">
-                        <div class="stat-item"><span class="label">Comprado</span><span class="value" id="statTotalComprado">€0.00</span></div>
-                        <div class="stat-item"><span class="label">Vendido</span><span class="value" id="statTotalVendido">€0.00</span></div>
                         <div class="stat-item"><span class="label">Beneficio</span><span class="value" id="statBeneficio">€0.00</span></div>
-                        <div class="stat-item"><span class="label">Valor en stock</span><span class="value" id="statValorStock">€0.00</span></div>
-                        <div class="stat-item"><span class="label">Valor en reservas</span><span class="value" id="statValorReservado">€0.00</span></div>
-                        <div class="stat-item"><span class="label">Reservas pendientes de pago</span><span class="value" id="statPendientePago">€0.00</span></div>
                         <div class="stat-item"><span class="label">Rentabilidad (margen)</span><span class="value" id="statRentabilidad">0%</span></div>
                         <div class="stat-item"><span class="label">ROI</span><span class="value" id="statROI">0%</span></div>
+                        <div class="stat-item"><span class="label">RIP (valor perdido)</span><span class="value" id="statRipValorPerdido">€0.00</span></div>
+                        <div class="stat-item" style="grid-column: span 2;"><span class="label">Pulls (valor vendido)</span><span class="value" id="statPullsValorVendido">€0.00</span></div>
+                    </div>
+                </div>
+                <div class="card glass-panel">
+                    <div class="card-header"><h3>Reparto por tipo</h3></div>
+                    <div style="display:flex; gap:20px; align-items:center;">
+                        <div class="chart-container" style="height:140px; width:140px; flex:none; min-height:0;">
+                            <canvas id="tipoChart"></canvas>
+                        </div>
+                        <div id="tipoBreakdown" class="breakdown-list" style="flex:1; min-width:0;"></div>
                     </div>
                 </div>
                 <div class="card glass-panel">
                     <div class="card-header"><h3>Estados (inventario / reservado / vendido)</h3></div>
-                    <div class="chart-container" style="height:280px;">
+                    <div class="chart-container" style="height:220px;">
                         <canvas id="estadosChart"></canvas>
                     </div>
                 </div>
-                <div class="card glass-panel span-3">
-                    <div class="card-header"><h3>Inventario por categoría (valor)</h3></div>
-                    <div class="chart-container" style="height:280px;">
+                <div class="card glass-panel">
+                    <div class="card-header"><h3>Inventario por categoría</h3></div>
+                    <div class="chart-container" style="height:220px;">
                         <canvas id="categoriaChart"></canvas>
                     </div>
                 </div>
-                <div class="card glass-panel span-3">
+                <div class="card glass-panel">
                     <div class="card-header"><h3>Invertido vs. vendido por socio</h3></div>
-                    <div class="chart-container" style="height:280px;">
+                    <div class="chart-container" style="height:220px;">
                         <canvas id="socioChart"></canvas>
                     </div>
                 </div>
                 <div class="card glass-panel span-3">
-                    <div class="card-header"><h3>Inventario por tipo (Sellado / Suelta / Gradeada)</h3></div>
-                    <div style="display:flex; gap:24px; flex-wrap:wrap; align-items:center;">
-                        <div class="chart-container" style="height:240px; width:240px; flex:none;">
-                            <canvas id="tipoChart"></canvas>
-                        </div>
-                        <div id="tipoBreakdown" style="flex:1; min-width:200px;"></div>
-                    </div>
+                    <div class="card-header"><h3>Top ventas</h3></div>
+                    <div id="topVentasList" class="items-list"></div>
                 </div>
             </div>
 
@@ -376,7 +384,7 @@
                     <div style="overflow-x:auto;">
                     <table class="products-table" id="ripsTable">
                         <thead><tr>
-                            <th data-sort="referencia">Ref.</th><th data-sort="fecha">Fecha</th><th data-sort="origen">Caja/sobre abierto</th><th class="text-right" data-sort="cantidad_abierta">Unidades</th><th>Cartas obtenidas</th><th></th>
+                            <th data-sort="referencia">Ref.</th><th data-sort="fecha">Fecha</th><th data-sort="origen">Caja/sobre abierto</th><th class="text-right" data-sort="cantidad_abierta">Unidades</th><th>Cartas obtenidas</th><th class="text-right" data-sort="valor_perdido">Valor perdido</th><th></th>
                         </tr></thead>
                         <tbody id="ripsTableBody"></tbody>
                     </table>
@@ -794,6 +802,6 @@
     <datalist id="productosList"></datalist>
 
     <script src="config.js?v=23"></script>
-    <script src="app.js?v=24"></script>
+    <script src="app.js?v=25"></script>
 </body>
 </html>
