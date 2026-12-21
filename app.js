@@ -2036,6 +2036,49 @@ async function quitarPullDeRip(ripId, pullId, compraId) {
     if (rip) renderRipEditPulls(rip);
 }
 
+document.getElementById('ripEditNuevaCartaNombre').addEventListener('input', () => {
+    const input = document.getElementById('ripEditNuevaCartaNombre');
+    const match = STATE.productos.find(
+        p => p.nombre.trim().toLowerCase() === input.value.trim().toLowerCase());
+    if (match) document.getElementById('ripEditNuevaCartaCategoria').value = match.categoria;
+});
+
+document.getElementById('ripEditAddCartaBtn').addEventListener('click', async () => {
+    const ripId = parseInt(document.getElementById('ripEditIdInput').value, 10);
+    const nombre = document.getElementById('ripEditNuevaCartaNombre').value.trim();
+    if (!nombre) { alert('Escribe el nombre de la carta.'); return; }
+    const categoria = document.getElementById('ripEditNuevaCartaCategoria').value;
+    const cantidad = parseFloat(document.getElementById('ripEditNuevaCartaCantidad').value) || 1;
+    const rip = STATE.rips.find(x => x.id === ripId);
+    if (!rip) return;
+    const origenReferencia = STATE.compras.find(c => c.id === rip.compra_origen_id)?.referencia || '';
+
+    const producto_id = await findOrCreateProducto(nombre, categoria);
+    const { data: nuevaCompra, error: errC } = await sb.from('compras').insert({
+        producto_id,
+        cantidad,
+        precio_unitario: 0,
+        tipo: 'RAW',
+        estado: 'recibido',
+        de_rip: true,
+        fecha: rip.fecha || todayStr(),
+        comentarios: `Obtenida al abrir ${origenReferencia}`,
+    }).select().single();
+    if (errC) { alert('Error creando carta: ' + errC.message); return; }
+    await copiarRepartoSocios(rip.compra_origen_id, nuevaCompra.id);
+    await sb.from('rip_pulls').insert({
+        rip_id: ripId, producto_id, cantidad, compra_resultante_id: nuevaCompra.id,
+    });
+
+    document.getElementById('ripEditNuevaCartaNombre').value = '';
+    document.getElementById('ripEditNuevaCartaCantidad').value = '1';
+
+    await loadAll();
+    renderAll();
+    const rip2 = STATE.rips.find(x => x.id === ripId);
+    if (rip2) renderRipEditPulls(rip2);
+});
+
 function openEditRip(id) {
     const r = STATE.rips.find(x => x.id === parseInt(id, 10));
     if (!r) return;
