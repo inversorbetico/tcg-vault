@@ -1567,6 +1567,7 @@ function abrirGradingDesdeInventario(productoId) {
     document.getElementById('gradingIdInput').value = '';
     document.getElementById('gradingModalTitle').textContent = 'Nuevo envío a gradear';
     document.getElementById('gradingCantidadRow').style.display = '';
+    document.getElementById('gradingRecibidoEditSection').style.display = 'none';
     document.getElementById('gradingFechaInput').value = todayStr();
     fillCompraOrigenSelect('gradingCompraOrigenInput', 'RAW', productoId);
     syncGradingCantidadMax();
@@ -1591,6 +1592,15 @@ function openEditGrading(id) {
     document.getElementById('gradingCosteInput').value = g.coste_grading;
     document.getElementById('gradingFechaInput').value = g.fecha_envio;
     document.getElementById('gradingComentariosInput').value = g.comentarios || '';
+    const recibidoSection = document.getElementById('gradingRecibidoEditSection');
+    if (g.estado === 'recibido') {
+        recibidoSection.style.display = '';
+        document.getElementById('gradingEditGradoInput').value = g.grado ?? '';
+        document.getElementById('gradingEditFechaRecibidoInput').value = g.fecha_recibido || '';
+        document.getElementById('gradingEditSobrecosteInput').value = g.sobrecoste || 0;
+    } else {
+        recibidoSection.style.display = 'none';
+    }
     syncGradingCantidadMax();
     openModal('gradingModal');
 }
@@ -1620,6 +1630,7 @@ document.getElementById('addGradingBtn').addEventListener('click', () => {
     document.getElementById('gradingIdInput').value = '';
     document.getElementById('gradingModalTitle').textContent = 'Nuevo envío a gradear';
     document.getElementById('gradingCantidadRow').style.display = '';
+    document.getElementById('gradingRecibidoEditSection').style.display = 'none';
     document.getElementById('gradingFechaInput').value = todayStr();
     fillCompraOrigenSelect('gradingCompraOrigenInput', 'RAW');
     syncGradingCantidadMax();
@@ -1637,8 +1648,29 @@ document.getElementById('gradingForm').addEventListener('submit', async (e) => {
         comentarios: document.getElementById('gradingComentariosInput').value || null,
     };
     if (gradingId) {
+        const gradingActual = STATE.gradings.find(x => x.id === parseInt(gradingId, 10));
+        if (gradingActual && gradingActual.estado === 'recibido') {
+            baseVals.grado = parseFloat(document.getElementById('gradingEditGradoInput').value);
+            baseVals.fecha_recibido = document.getElementById('gradingEditFechaRecibidoInput').value;
+            baseVals.sobrecoste = parseFloat(document.getElementById('gradingEditSobrecosteInput').value) || 0;
+            if (isNaN(baseVals.grado) || !baseVals.fecha_recibido) {
+                alert('Indica el grado obtenido y la fecha de recepción.');
+                return;
+            }
+        }
         const { error } = await sb.from('gradings').update(baseVals).eq('id', gradingId);
         if (error) { alert('Error: ' + error.message); return; }
+        if (gradingActual && gradingActual.estado === 'recibido' && gradingActual.compra_resultante_id) {
+            const origen = STATE.compras.find(c => c.id === baseVals.compra_origen_id);
+            if (origen) {
+                const nuevoPrecio = origen.precio_unitario + baseVals.coste_grading + baseVals.sobrecoste;
+                await sb.from('compras').update({
+                    precio_unitario: nuevoPrecio,
+                    grading_company: baseVals.grading_company,
+                    grade: baseVals.grado,
+                }).eq('id', gradingActual.compra_resultante_id);
+            }
+        }
     } else {
         const cantidad = parseInt(document.getElementById('gradingCantidadInput').value, 10) || 1;
         const { error } = await sb.from('gradings').insert(
