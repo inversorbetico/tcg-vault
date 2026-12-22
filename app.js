@@ -655,11 +655,31 @@ function initCategoriaFilter(selectId, tableName, onFilter) {
     });
 }
 
+// ---------- Filtro por tipo de producto ----------
+const TIPO_FILTER_STATE = {};
+
+function applyTipoFilter(tableName, rows, tipoGetter) {
+    const tipo = TIPO_FILTER_STATE[tableName] || '';
+    if (!tipo) return rows;
+    return rows.filter(r => tipoGetter(r) === tipo);
+}
+
+function initTipoFilter(selectId, tableName, onFilter) {
+    const select = document.getElementById(selectId);
+    if (!select) return;
+    select.value = TIPO_FILTER_STATE[tableName] || '';
+    select.addEventListener('change', () => {
+        TIPO_FILTER_STATE[tableName] = select.value;
+        onFilter();
+    });
+}
+
 function renderCompras() {
     const tbody = document.getElementById('comprasTableBody');
     tbody.innerHTML = '';
     let rows = STATE.compras.filter(c => c.estado === 'recibido' && c.cantidad > 0.001 && incluyeAlgunSocio(c.compra_socios));
     rows = applyCategoriaFilter('compras', rows, c => productoCategoria(c.producto_id));
+    rows = applyTipoFilter('compras', rows, c => c.tipo);
     rows = applySearch('compras', rows, [
         c => c.referencia,
         c => productoNombre(c.producto_id),
@@ -714,6 +734,7 @@ function renderReservas() {
     tbody.innerHTML = '';
     let rows = STATE.compras.filter(c => c.estado === 'reservado' && incluyeAlgunSocio(c.compra_socios));
     rows = applyCategoriaFilter('reservas', rows, c => productoCategoria(c.producto_id));
+    rows = applyTipoFilter('reservas', rows, c => c.tipo);
     rows = applySearch('reservas', rows, [
         c => c.referencia,
         c => productoNombre(c.producto_id),
@@ -904,6 +925,7 @@ function renderVentas() {
     tbody.innerHTML = '';
     let rows = STATE.ventas.filter(v => incluyeAlgunSocio(v.venta_socios));
     rows = applyCategoriaFilter('ventas', rows, v => productoCategoria(v.producto_id));
+    rows = applyTipoFilter('ventas', rows, v => v.tipo || inferirTipoProducto(v.producto_id));
     rows = applySearch('ventas', rows, [
         v => v.referencia,
         v => productoNombre(v.producto_id),
@@ -997,6 +1019,7 @@ function renderInventario() {
     tbody.innerHTML = '';
     let datos = computeInventarioFiltrado().filter(i => i.cantidad_disponible > 0.001);
     datos = applyCategoriaFilter('inventario', datos, i => i.categoria);
+    datos = applyTipoFilter('inventario', datos, i => i.tipo);
     datos = applySearch('inventario', datos, [
         i => i.producto,
         i => i.categoria,
@@ -2183,6 +2206,11 @@ initCategoriaFilter('ventasCategoriaInput', 'ventas', renderVentas);
 initCategoriaFilter('inventarioCategoriaInput', 'inventario', renderInventario);
 initCategoriaFilter('gradedCategoriaInput', 'graded', renderGraded);
 initCategoriaFilter('ripsCategoriaInput', 'rips', renderRips);
+
+initTipoFilter('comprasTipoFilterInput', 'compras', renderCompras);
+initTipoFilter('reservasTipoFilterInput', 'reservas', renderReservas);
+initTipoFilter('ventasTipoFilterInput', 'ventas', renderVentas);
+initTipoFilter('inventarioTipoFilterInput', 'inventario', renderInventario);
 
 // ---------- Tema ----------
 document.getElementById('themeToggle').addEventListener('click', () => {
