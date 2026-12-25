@@ -128,7 +128,20 @@ function switchTab(activeId) {
         const view = document.getElementById(active.view);
         if (view) view.style.display = view.classList.contains('dashboard-grid') ? 'grid' : 'block';
     }
+    document.querySelector('.sidebar')?.classList.remove('nav-open');
 }
+
+// ---------- Menú móvil ----------
+document.getElementById('mobileMenuToggle')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    document.querySelector('.sidebar')?.classList.toggle('nav-open');
+});
+document.addEventListener('click', (e) => {
+    const sidebar = document.querySelector('.sidebar');
+    if (sidebar?.classList.contains('nav-open') && !sidebar.contains(e.target)) {
+        sidebar.classList.remove('nav-open');
+    }
+});
 
 // ---------- Reparto de socios (UI reutilizable) ----------
 function socioOptionsHtml(selected) {

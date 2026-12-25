@@ -13,7 +13,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=8">
+    <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
     <div id="pinGate" style="position:fixed; inset:0; background:var(--bg-main); z-index:9999; display:flex; align-items:center; justify-content:center;">
@@ -44,6 +44,9 @@
     <div id="app" class="app-container" style="display:none;">
         <aside class="sidebar">
             <div class="sidebar-header">
+                <button id="mobileMenuToggle" class="icon-btn mobile-menu-btn" title="Menú" aria-label="Menú">
+                    <span class="material-symbols-outlined">menu</span>
+                </button>
                 <span class="material-symbols-outlined logo-icon">view_cozy</span>
                 <h1 class="logo-text">TCG Vault</h1>
             </div>
@@ -909,6 +912,6 @@
     <datalist id="productosList"></datalist>
 
     <script src="config.js?v=23"></script>
-    <script src="app.js?v=30"></script>
+    <script src="app.js?v=31"></script>
 </body>
 </html>
