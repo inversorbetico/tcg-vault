@@ -834,12 +834,25 @@ document.getElementById('ventaProductoInput').addEventListener('input', (e) => {
     }
 });
 
+function syncCardmarketVisibility() {
+    const esCardmarket = document.getElementById('ventaCanalInput').value === 'cardmarket';
+    document.getElementById('ventaCardmarketBrutoRow').style.display = esCardmarket ? '' : 'none';
+}
+document.getElementById('ventaCanalInput').addEventListener('change', syncCardmarketVisibility);
+document.getElementById('ventaCardmarketBrutoInput').addEventListener('input', (e) => {
+    const bruto = parseFloat(e.target.value);
+    if (!isNaN(bruto)) {
+        document.getElementById('ventaPrecioInput').value = (bruto * 0.95).toFixed(2);
+    }
+});
+
 document.getElementById('addVentaBtn').addEventListener('click', () => {
     document.getElementById('ventaForm').reset();
     document.getElementById('ventaIdInput').value = '';
     document.getElementById('ventaModalTitle').textContent = 'Nueva venta';
     document.getElementById('ventaFechaInput').value = todayStr();
     resetSocioRows('ventaSociosRows');
+    syncCardmarketVisibility();
     openModal('ventaModal');
 });
 
@@ -865,6 +878,7 @@ function openEditVenta(id, clone = false) {
     socios.forEach(s => addSocioRow('ventaSociosRows', s.socio_id, s.porcentaje, { skipRecalc: true }));
     document.getElementById('ventaVendidoPorInput').value = v.vendido_por || '';
     syncVendidoPorVisibility();
+    syncCardmarketVisibility();
 
     openModal('ventaModal');
 }
@@ -1650,6 +1664,7 @@ function abrirVentaDesdeInventario(nombre, costeMedio, tipo) {
     document.getElementById('ventaTipoInput').value = tipo || 'SEALED';
     document.getElementById('ventaCosteInput').value = (costeMedio || 0).toFixed(2);
     resetSocioRows('ventaSociosRows');
+    syncCardmarketVisibility();
     openModal('ventaModal');
 }
 
